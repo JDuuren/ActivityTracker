@@ -1,0 +1,126 @@
+### ActivityLog API — manual smoke test requests
+###
+### How to use (IntelliJ IDEA):
+### - Click the green "run" gutter icon next to a request to execute just that one.
+### - Or open the "Run All Requests in File" action to run them top to bottom.
+### - Start the app first (ActivityTrackerApplication), it listens on localhost:8080.
+###
+### Requests are ordered so later ones can reuse the id created by "Create activity
+### log": that request's response handler script (the `> {% ... %}` block after it)
+### stores the new id in a global variable, which later requests read back via
+### {{createdId}}. Run "Create activity log" first if you run requests individually;
+### "Run All Requests in File" handles the ordering for you automatically.
+
+@host = http://localhost:8080
+@contentType = application/json
+
+
+### Create activity log
+### Happy path: logs a 30-minute run. Expect 201 Created, a Location header
+### pointing at the new resource, and the created log echoed back in the body.
+### Note there's no "loggedAt" in the body — the server stamps it with today's
+### date automatically, it can't be set (or backdated) by the caller.
+POST {{host}}/api/activity-logs
+Content-Type: {{contentType}}
+
+{
+  "activityType": "RUNNING",
+  "durationMinutes": 30,
+  "distanceKm": 5.2,
+  "notes": "Morning run"
+}
+
+> {% client.global.set("createdId", response.body.id); %}
+
+
+### Get all activity logs
+### Lists every stored log. After running "Create activity log" above, the log
+### created there should be included in the response array.
+GET {{host}}/api/activity-logs
+
+
+### Get activity log by id
+### Fetches the single log created above by its id. Expect 200 OK with that
+### log's details (id, type, duration, distance, date, notes).
+GET {{host}}/api/activity-logs/{{createdId}}
+
+
+### Update activity log
+### Overwrites every field of the created log (switches it from a run to a
+### ride). Expect 200 OK with the updated values in the response body. Note
+### there's still no "loggedAt" here either — it can't be changed after the
+### log was created, update only touches type/duration/distance/notes.
+PUT {{host}}/api/activity-logs/{{createdId}}
+Content-Type: {{contentType}}
+
+{
+  "activityType": "CYCLING",
+  "durationMinutes": 45,
+  "distanceKm": 15.0,
+  "notes": "Evening ride"
+}
+
+
+### Get activity log by id (after update)
+### Re-fetches the same log to confirm the update above was actually persisted
+### (activityType should now be CYCLING, notes "Evening ride", loggedAt unchanged).
+GET {{host}}/api/activity-logs/{{createdId}}
+
+
+### Delete activity log
+### Removes the created log. Expect 204 No Content with an empty body.
+DELETE {{host}}/api/activity-logs/{{createdId}}
+
+
+### Get deleted activity log by id (expect 404)
+### The log was just deleted above, so fetching it again should now fail with
+### 404 Not Found and a JSON error body describing the missing id.
+GET {{host}}/api/activity-logs/{{createdId}}
+
+
+### --- Error scenarios (self-contained, no dependency on requests above) ---
+
+### Create activity log with invalid body (expect 400)
+### durationMinutes is negative, which fails @Positive validation. Expect 400
+### Bad Request with a field-level error message for "durationMinutes", and no
+### record should be persisted.
+POST {{host}}/api/activity-logs
+Content-Type: {{contentType}}
+
+{
+  "activityType": "RUNNING",
+  "durationMinutes": -5
+}
+
+
+### Create activity log with missing required field (expect 400)
+### activityType is omitted entirely, which fails @NotNull validation. Expect
+### 400 Bad Request with a field-level error message for "activityType".
+POST {{host}}/api/activity-logs
+Content-Type: {{contentType}}
+
+{
+  "durationMinutes": 20
+}
+
+
+### Get activity log with unknown id (expect 404)
+### No activity log has id 999, so this exercises the not-found path directly
+### without needing to create/delete anything first.
+GET {{host}}/api/activity-logs/999
+
+
+### Update activity log with unknown id (expect 404)
+### Same as above, but for the update endpoint.
+PUT {{host}}/api/activity-logs/999
+Content-Type: {{contentType}}
+
+{
+  "activityType": "WALKING",
+  "durationMinutes": 20
+}
+
+
+### Delete activity log with unknown id (expect 404)
+### Same as above, but for the delete endpoint.
+DELETE {{host}}/api/activity-logs/999
