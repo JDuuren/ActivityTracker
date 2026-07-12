@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-ActivityTracker is a Spring Boot 4.1.0 (Java 21) web application for logging and tracking sporting activities. It is in early scaffolding stage — most functionality has not been implemented yet.
+ActivityTracker is a Spring Boot 4.1.0 (Java 21) web application for logging and tracking sporting activities.
 
 ## Commands
 
@@ -24,7 +24,20 @@ On Windows use `mvnw.cmd` instead of `./mvnw` when not in a POSIX shell.
 
 - Package root: `dev.duuren.activitytracker`, entry point `ActivityTrackerApplication`.
 - Feature-based package structure: code is organized by domain feature under sub-packages (e.g. `activitylog/`), not by technical layer (no top-level `controller`/`service`/`repository` packages).
-- `activitylog` package: intended to hold the REST endpoints and logic for saving/logging sporting activities (`ActivityLogController` is currently a stub — see the comment in that file for its intended purpose).
-- Dependencies: `spring-boot-starter-webmvc` (Spring MVC), `spring-boot-h2console` + H2 (in-memory/embedded database, runtime scope). No persistence (JPA/JDBC starter) or database schema has been added yet, so data access code doesn't exist yet.
-- `src/test/java/...ActivityTrackerApplicationTests.java` only verifies the Spring context loads; `spring-boot-starter-webmvc-test` is available for MVC slice/integration tests.
+- `activitylog` package: REST endpoints and logic for saving/logging sporting activities, backed by Spring Data JPA (`ActivityLogController`, `ActivityLogService`, `ActivityLogRepository`).
+- `logging` package: an `@Loggable` annotation plus AspectJ aspect (`LoggingAspect`) for method-level logging, applied to the controller.
+- Dependencies: `spring-boot-starter-webmvc` (Spring MVC), `spring-boot-starter-data-jpa`, `spring-boot-starter-validation`, `spring-boot-starter-aspectj`, `spring-boot-h2console` + H2 (in-memory/embedded database, runtime scope).
+- `src/test/java/...ActivityTrackerApplicationTests.java` only verifies the Spring context loads; `spring-boot-starter-webmvc-test` and `spring-boot-starter-data-jpa-test` are available for MVC slice / repository integration tests.
 - `pom.xml` has empty `<license>`/`<developers>`/`<scm>` overrides — this is intentional, to stop those elements being inherited from the `spring-boot-starter-parent` POM (see `HELP.md`). Don't remove them unless you actually want that inheritance.
+
+## Working with Claude Code
+
+These rules apply to any Claude Code session (interactive or automated) working in this repository.
+
+- **Never commit or push secrets.** No API keys, passwords, tokens, connection strings with embedded credentials, `.env` files, or private keys. Use Spring's externalized configuration (environment variables, `application-*.properties` overrides, a secrets manager) instead of hardcoding credentials in `application.properties` or source code. If a secret is accidentally staged, unstage it and warn the user — do not commit it "to fix later".
+- **Don't commit generated/build output.** `target/`, IDE files, and anything already covered by `.gitignore` stay out of commits.
+- **Confirm before destructive or hard-to-reverse git operations**: force-push, `git reset --hard`, rewriting published history, or deleting branches. Prefer creating new commits over amending pushed ones.
+- **Don't push directly to `main`.** Work on a feature branch and open a pull request; let the user or CI decide when it merges.
+- **Keep changes scoped to the task.** Don't refactor unrelated code, upgrade dependencies, or restructure packages as a side effect of an unrelated change.
+- **Verify before declaring done**: run `./mvnw test` (and `./mvnw clean package` for build-affecting changes) before considering a change complete. Don't weaken or disable tests/coverage checks (e.g. the JaCoCo `check` rule in `pom.xml`) just to make a build pass.
+- **Ask when a task is underspecified** (e.g. an issue that says it "needs to be worked out better") rather than guessing at scope.
