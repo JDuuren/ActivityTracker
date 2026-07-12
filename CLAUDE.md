@@ -20,10 +20,12 @@ Use the Maven wrapper (`mvnw`/`mvnw.cmd`), not a system-installed Maven.
 
 On Windows use `mvnw.cmd` instead of `./mvnw` when not in a POSIX shell.
 
-To run against Postgres locally (the `test` profile) instead of the default H2 `dev` profile:
+`docker compose up -d` builds and starts the full stack (the app plus Postgres, via the `Dockerfile`) — the app runs with the `test` profile against Postgres, reachable at `localhost:8080`.
+
+To instead iterate on the app locally with the Maven wrapper while only Postgres runs in Docker:
 
 ```
-docker compose up -d                # starts Postgres on localhost:5432
+docker compose up -d postgres       # starts Postgres on localhost:5432
 SPRING_PROFILES_ACTIVE=test DB_URL=jdbc:postgresql://localhost:5432/activitytracker \
   DB_USERNAME=activitytracker DB_PASSWORD=activitytracker ./mvnw spring-boot:run
 ```
@@ -35,7 +37,7 @@ SPRING_PROFILES_ACTIVE=test DB_URL=jdbc:postgresql://localhost:5432/activitytrac
 - `activitylog` package: REST endpoints and logic for saving/logging sporting activities, backed by Spring Data JPA (`ActivityLogController`, `ActivityLogService`, `ActivityLogRepository`).
 - `logging` package: an `@Loggable` annotation plus AspectJ aspect (`LoggingAspect`) for method-level logging, applied to the controller.
 - Dependencies: `spring-boot-starter-webmvc` (Spring MVC), `spring-boot-starter-data-jpa`, `spring-boot-starter-validation`, `spring-boot-starter-aspectj`, `spring-boot-h2console` + H2 (in-memory/embedded database, runtime scope), PostgreSQL JDBC driver (runtime scope).
-- Datastore config is split by Spring profile: `dev` (default, set via `spring.profiles.active` in `application.properties`) uses the H2 in-memory database; `test` uses Postgres, configured through the `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` environment variables (no defaults, so a missing value fails startup rather than connecting somewhere unintended — note these are deliberately *not* named `SPRING_DATASOURCE_*`, since those names are auto-bound by Spring Boot and referencing them as a placeholder for themselves is a no-op self-reference). Activate the profile with `SPRING_PROFILES_ACTIVE=test`. A local Postgres for this profile can be started with `docker compose up -d` (see `docker-compose.yml`), which matches the `DB_URL`/`DB_USERNAME`/`DB_PASSWORD` values documented in `application-test.properties`.
+- Datastore config is split by Spring profile: `dev` (default, set via `spring.profiles.active` in `application.properties`) uses the H2 in-memory database; `test` uses Postgres, configured through the `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` environment variables (no defaults, so a missing value fails startup rather than connecting somewhere unintended — note these are deliberately *not* named `SPRING_DATASOURCE_*`, since those names are auto-bound by Spring Boot and referencing them as a placeholder for themselves is a no-op self-reference). Activate the profile with `SPRING_PROFILES_ACTIVE=test`. `docker-compose.yml` (with the `Dockerfile`) runs the app against a local Postgres with matching `DB_URL`/`DB_USERNAME`/`DB_PASSWORD` values — see Commands above.
 - `src/test/java/...ActivityTrackerApplicationTests.java` only verifies the Spring context loads; `spring-boot-starter-webmvc-test` and `spring-boot-starter-data-jpa-test` are available for MVC slice / repository integration tests.
 - `pom.xml` has empty `<license>`/`<developers>`/`<scm>` overrides — this is intentional, to stop those elements being inherited from the `spring-boot-starter-parent` POM (see `HELP.md`). Don't remove them unless you actually want that inheritance.
 
